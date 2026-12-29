@@ -33,6 +33,7 @@ jobs:
               fi
               export OO_PS4_TOOLCHAIN="$TOOLCHAIN_ROOT"
               export GOLDHEN_SDK=/workspace/deps/GoldHEN_Plugins_SDK
+              sed -i "s/--format=bsd //g" "$GOLDHEN_SDK/Makefile"
               test -f "$OO_PS4_TOOLCHAIN/link.x"
               make -C "$GOLDHEN_SDK" AR=ar
               make -C /workspace/plugin_src/vehicle_spawner clean all
