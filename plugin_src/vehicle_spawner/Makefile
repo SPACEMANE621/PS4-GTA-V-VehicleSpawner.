@@ -14,7 +14,7 @@ TARGET := $(BUILD_FOLDER)/prx$(TYPE)/$(OUTPUT_PRX)
 TARGET_ELF := $(BUILD_FOLDER)/elf$(TYPE)/$(OUTPUT_PRX)
 TARGETSTUB := $(OUTPUT_PRX).so
 LIBS := -lSceLibcInternal -lGoldHEN_Hook -lkernel -lSceSysmodule
-EXTRAFLAGS := $(DEBUG_FLAGS) $(LOG_TYPE) -fcolor-diagnostics -Wall -Wno-unused-function
+EXTRAFLAGS := $(DEBUG_FLAGS) $(LOG_TYPE) -D_BSD_SOURCE=1 -D__BSD_VISIBLE=1 -D__PS4__=1 -DOO=1 -D__OPENORBIS__=1 -D__OOPS4__=1 -fcolor-diagnostics -Wall -Wno-unused-function
 TOOLCHAIN := $(OO_PS4_TOOLCHAIN)
 GH_SDK := $(GOLDHEN_SDK)
 PROJDIR := source
