@@ -1,116 +1,163 @@
-#include "lib.h"
 #include "natives.h"
+#include "plugin_common.h"
+#include <orbis/libkernel.h>
+#include <stdint.h>
+#include <string.h>
+
+extern "C" {
+attr_public const char *g_pluginName = "gta_vehicle_spawner";
+attr_public const char *g_pluginDesc = "GTA V Story Mode vehicle spawner for CUSA00411 1.27";
+attr_public const char *g_pluginAuth = "SPACEMANE621";
+attr_public uint32_t g_pluginVersion = 0x00000100;
+}
 
 namespace {
-    struct VehicleEntry { char* name; };
-    VehicleEntry vehicles[] = {
-        {(char*)"adder"}, {(char*)"zentorno"}, {(char*)"t20"}, {(char*)"osiris"},
-        {(char*)"turismor"}, {(char*)"entityxf"}, {(char*)"cheetah"}, {(char*)"infernus"},
-        {(char*)"vacca"}, {(char*)"voltic"}, {(char*)"bullet"}, {(char*)"rapidgt"},
-        {(char*)"kuruma"}, {(char*)"kuruma2"}, {(char*)"elegy"}, {(char*)"jester"},
-        {(char*)"massacro"}, {(char*)"feltzer2"}, {(char*)"comet2"}, {(char*)"coquette"},
-        {(char*)"banshee"}, {(char*)"buffalo"}, {(char*)"dominator"}, {(char*)"gauntlet"},
-        {(char*)"sultan"}, {(char*)"schafter2"}, {(char*)"cognoscenti"}, {(char*)"stretch"},
-        {(char*)"mesa"}, {(char*)"sandking"}, {(char*)"bifta"}, {(char*)"blazer"},
-        {(char*)"bati"}, {(char*)"akuma"}, {(char*)"sanchez"}, {(char*)"thrust"},
-        {(char*)"police"}, {(char*)"police2"}, {(char*)"fbi"}, {(char*)"fbi2"},
-        {(char*)"ambulance"}, {(char*)"firetruk"}, {(char*)"burrito"}, {(char*)"rumpo"},
-        {(char*)"buzzard"}, {(char*)"frogger"}, {(char*)"maverick"}, {(char*)"dodo"},
-        {(char*)"dinghy"}, {(char*)"submersible"},
-        {(char*)"entity2"}, {(char*)"fagaloa"}, {(char*)"gb200"}, {(char*)"hotring"},
-        {(char*)"taipan"}, {(char*)"ellie"}, {(char*)"tezeract"}, {(char*)"caracara"},
-        {(char*)"flashgt"}, {(char*)"seasparrow"}, {(char*)"issi3"}, {(char*)"dominator3"},
-        {(char*)"tyrant"}, {(char*)"michelli"}, {(char*)"cheburek"}
-    };
-    const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
-    bool menuOpen = false;
-    int selected = 0;
-    int lastFrame = -1;
-    Hash pendingModel = 0;
+struct VehicleEntry { const char *name; };
+VehicleEntry vehicles[] = {
+    {"adder"}, {"zentorno"}, {"t20"}, {"osiris"}, {"turismor"}, {"entityxf"},
+    {"cheetah"}, {"infernus"}, {"vacca"}, {"voltic"}, {"bullet"}, {"rapidgt"},
+    {"kuruma"}, {"kuruma2"}, {"elegy"}, {"jester"}, {"massacro"}, {"feltzer2"},
+    {"comet2"}, {"coquette"}, {"banshee"}, {"buffalo"}, {"dominator"}, {"gauntlet"},
+    {"sultan"}, {"schafter2"}, {"cognoscenti"}, {"stretch"}, {"mesa"}, {"sandking"},
+    {"bifta"}, {"blazer"}, {"bati"}, {"akuma"}, {"sanchez"}, {"thrust"}, {"police"},
+    {"police2"}, {"fbi"}, {"fbi2"}, {"ambulance"}, {"firetruk"}, {"burrito"},
+    {"rumpo"}, {"buzzard"}, {"frogger"}, {"maverick"}, {"dodo"}, {"dinghy"},
+    {"submersible"}, {"deluxo"}, {"entity2"}, {"fagaloa"}, {"gb200"}, {"hotring"},
+    {"taipan"}, {"ellie"}, {"tezeract"}, {"caracara"}, {"flashgt"}, {"seasparrow"},
+    {"issi3"}, {"dominator3"}, {"tyrant"}, {"michelli"}, {"cheburek"}
+};
+const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
+volatile bool pluginRunning = true;
+bool menuOpen = false;
+int selected = 0;
+Hash pendingModel = 0;
 
-    void drawText(char* value, float x, float y, float scale, int r, int g, int b, int a) {
-        UI::SET_TEXT_FONT(0);
-        UI::SET_TEXT_SCALE(scale, scale);
-        UI::SET_TEXT_COLOUR(r, g, b, a);
-        UI::SET_TEXT_OUTLINE();
-        UI::BEGIN_TEXT_COMMAND_DISPLAY_TEXT((char*)"STRING");
-        UI::ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(value);
-        UI::END_TEXT_COMMAND_DISPLAY_TEXT(x, y);
-    }
-
-    void drawMenu() {
-        GRAPHICS::DRAW_RECT(0.17f, 0.24f, 0.29f, 0.36f, 8, 15, 25, 220);
-        GRAPHICS::DRAW_RECT(0.17f, 0.075f, 0.29f, 0.055f, 20, 115, 190, 245);
-        drawText((char*)"PS4 VEHICLE SPAWNER", 0.045f, 0.058f, 0.34f, 255, 255, 255, 255);
-        drawText((char*)"D-PAD UP/DOWN: SELECT   X: SPAWN   O: CLOSE", 0.045f, 0.105f, 0.22f, 190, 210, 225, 255);
-        int first = selected - 5;
-        if (first < 0) first = 0;
-        if (first > vehicleCount - 10) first = vehicleCount - 10;
-        for (int i = 0; i < 10 && first + i < vehicleCount; ++i) {
-            int index = first + i;
-            float y = 0.145f + (float)i * 0.027f;
-            if (index == selected)
-                GRAPHICS::DRAW_RECT(0.17f, y + 0.008f, 0.27f, 0.025f, 20, 115, 190, 220);
-            drawText(vehicles[index].name, 0.055f, y, 0.25f,
-                     index == selected ? 255 : 220,
-                     index == selected ? 255 : 230,
-                     index == selected ? 255 : 240, 255);
-        }
-    }
-
-    void spawnSelected() {
-        Hash model = GAMEPLAY::GET_HASH_KEY(vehicles[selected].name);
-        if (!STREAMING::IS_MODEL_IN_CDIMAGE(model) ||
-            !STREAMING::IS_MODEL_VALID(model) ||
-            !STREAMING::IS_MODEL_A_VEHICLE(model)) return;
-        pendingModel = model;
-        STREAMING::REQUEST_MODEL(model);
-    }
-
-    void updatePendingSpawn() {
-        if (!pendingModel || !STREAMING::HAS_MODEL_LOADED(pendingModel)) return;
-        Ped ped = PLAYER::PLAYER_PED_ID();
-        Vector3 pos = ENTITY::GET_ENTITY_COORDS(ped, true);
-        Vector3 forward = ENTITY::GET_ENTITY_FORWARD_VECTOR(ped);
-        float x = pos.x + forward.x * 5.0f;
-        float y = pos.y + forward.y * 5.0f;
-        float z = pos.z + 1.0f;
-        float heading = ENTITY::GET_ENTITY_HEADING(ped);
-        Vehicle vehicle = VEHICLE::CREATE_VEHICLE(pendingModel, x, y, z, heading, false, false);
-        if (vehicle) {
-            ENTITY::SET_ENTITY_AS_MISSION_ENTITY(vehicle, true, true);
-            VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(vehicle);
-        }
-        STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED(pendingModel);
-        pendingModel = 0;
+void drawText(const char *value, float x, float y, float scale, int r, int g, int b, int a) {
+    UI::SET_TEXT_FONT(0);
+    UI::SET_TEXT_SCALE(scale, scale);
+    UI::SET_TEXT_COLOUR(r, g, b, a);
+    UI::SET_TEXT_OUTLINE();
+    UI::BEGIN_TEXT_COMMAND_DISPLAY_TEXT((char*)"STRING");
+    UI::ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME((char*)value);
+    UI::END_TEXT_COMMAND_DISPLAY_TEXT(x, y);
 }
 
+void drawMenu() {
+    GRAPHICS::DRAW_RECT(0.17f, 0.24f, 0.29f, 0.36f, 8, 15, 25, 220);
+    GRAPHICS::DRAW_RECT(0.17f, 0.075f, 0.29f, 0.055f, 20, 115, 190, 245);
+    drawText("PS4 VEHICLE SPAWNER", 0.045f, 0.058f, 0.34f, 255, 255, 255, 255);
+    drawText("D-PAD UP/DOWN: SELECT   X: SPAWN   O: CLOSE", 0.045f, 0.105f, 0.22f, 190, 210, 225, 255);
+    int first = selected - 5;
+    if (first < 0) first = 0;
+    if (first > vehicleCount - 10) first = vehicleCount - 10;
+    for (int i = 0; i < 10 && first + i < vehicleCount; ++i) {
+        int index = first + i;
+        float y = 0.145f + (float)i * 0.027f;
+        if (index == selected)
+            GRAPHICS::DRAW_RECT(0.17f, y + 0.008f, 0.27f, 0.025f, 20, 115, 190, 220);
+        drawText(vehicles[index].name, 0.055f, y, 0.25f,
+                 index == selected ? 255 : 220,
+                 index == selected ? 255 : 230,
+                 index == selected ? 255 : 240, 255);
+    }
 }
 
-extern "C" void _main(void) {
-    if (lastFrame < 0) {
-        initLibs();
-        lastFrame = 0;
+void spawnSelected() {
+    if (pendingModel) return;
+    Hash model = GAMEPLAY::GET_HASH_KEY((char*)vehicles[selected].name);
+    if (!STREAMING::IS_MODEL_IN_CDIMAGE(model) ||
+        !STREAMING::IS_MODEL_VALID(model) ||
+        !STREAMING::IS_MODEL_A_VEHICLE(model)) {
+        Notify(TEX_ICON_SYSTEM, "Vehicle model unavailable: %s", vehicles[selected].name);
+        return;
     }
-    int frame = GAMEPLAY::GET_FRAME_COUNT();
-    if (frame == lastFrame) return;
-    lastFrame = frame;
+    pendingModel = model;
+    STREAMING::REQUEST_MODEL(model);
+}
 
-    updatePendingSpawn();
-
-    if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_LB) &&
-        CONTROLS::IS_CONTROL_PRESSED(0, INPUT_FRONTEND_RB)) {
-        menuOpen = !menuOpen;
+void updatePendingSpawn() {
+    if (!pendingModel || !STREAMING::HAS_MODEL_LOADED(pendingModel)) return;
+    Ped ped = PLAYER::PLAYER_PED_ID();
+    Vector3 pos = ENTITY::GET_ENTITY_COORDS(ped, true);
+    Vector3 forward = ENTITY::GET_ENTITY_FORWARD_VECTOR(ped);
+    float x = pos.x + forward.x * 5.0f;
+    float y = pos.y + forward.y * 5.0f;
+    float z = pos.z + 1.0f;
+    float heading = ENTITY::GET_ENTITY_HEADING(ped);
+    Vehicle vehicle = VEHICLE::CREATE_VEHICLE(pendingModel, x, y, z, heading, false, false);
+    if (vehicle) {
+        ENTITY::SET_ENTITY_AS_MISSION_ENTITY(vehicle, true, true);
+        VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(vehicle);
+        Notify(TEX_ICON_SYSTEM, "Spawned: %s", vehicles[selected].name);
+    } else {
+        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle spawn failed.");
     }
-    if (!menuOpen) return;
+    STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED(pendingModel);
+    pendingModel = 0;
+}
 
-    if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_UP))
-        selected = (selected - 1 + vehicleCount) % vehicleCount;
-    if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_DOWN))
-        selected = (selected + 1) % vehicleCount;
-    if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_X))
-        spawnSelected();
-    if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_CANCEL))
-        menuOpen = false;
-    drawMenu();
+void* vehicleSpawnerThread(void*) {
+    while (pluginRunning) {
+        updatePendingSpawn();
+        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_LB) &&
+            CONTROLS::IS_CONTROL_PRESSED(0, INPUT_FRONTEND_RB)) {
+            menuOpen = !menuOpen;
+        }
+        if (menuOpen) {
+            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_UP))
+                selected = (selected - 1 + vehicleCount) % vehicleCount;
+            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_DOWN))
+                selected = (selected + 1) % vehicleCount;
+            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_X))
+                spawnSelected();
+            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_CANCEL))
+                menuOpen = false;
+            if (menuOpen) drawMenu();
+        }
+        sceKernelUsleep(16000);
+    }
+    scePthreadExit(NULL);
+    return NULL;
+}
+}
+
+extern "C" int32_t attr_public plugin_load(int32_t argc, const char* argv[]) {
+    (void)argc; (void)argv;
+    struct proc_info info;
+    memset(&info, 0, sizeof(info));
+    if (sys_sdk_proc_info(&info) != 0 || strcmp(info.titleid, "CUSA00411") != 0) {
+        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: wrong title or process info unavailable.");
+        return 0;
+    }
+    gameBase = info.base_address;
+    if (!gameBase) {
+        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: GTA process base not found.");
+        return 0;
+    }
+    OrbisPthread thread;
+    pluginRunning = true;
+    int result = scePthreadCreate(&thread, NULL, vehicleSpawnerThread, NULL, "gta_vehicle_spawner");
+    if (result != 0) {
+        Notify(TEX_ICON_SYSTEM, "Vehicle Spawner thread failed: %d", result);
+        return result;
+    }
+    NotifyStatic(TEX_ICON_SYSTEM, "GTA V Vehicle Spawner plugin loaded.");
+    return 0;
+}
+
+extern "C" int32_t attr_public plugin_unload(int32_t argc, const char* argv[]) {
+    (void)argc; (void)argv;
+    pluginRunning = false;
+    menuOpen = false;
+    return 0;
+}
+
+extern "C" s32 attr_module_hidden module_start(s64 argc, const void *args) {
+    (void)argc; (void)args;
+    return 0;
+}
+
+extern "C" s32 attr_module_hidden module_stop(s64 argc, const void *args) {
+    (void)argc; (void)args;
+    return 0;
 }
