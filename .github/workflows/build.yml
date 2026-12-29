@@ -16,6 +16,19 @@ jobs:
         with:
           repository: GoldHEN/GoldHEN_Plugins_SDK
           path: deps/GoldHEN_Plugins_SDK
+      - name: Check out OpenOrbis create-fself
+        uses: actions/checkout@v4
+        with:
+          repository: OpenOrbis/create-fself
+          path: deps/create-fself
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: Build create-fself
+        run: |
+          cd deps/create-fself/cmd/create-fself
+          go build -o ../../../create-fself-linux -modfile=go-linux.mod
       - name: Build GoldHEN plugin PRX with OpenOrbis
         run: |
           docker pull openorbisofficial/toolchain:latest
@@ -33,6 +46,9 @@ jobs:
               fi
               export OO_PS4_TOOLCHAIN="$TOOLCHAIN_ROOT"
               export GOLDHEN_SDK=/workspace/deps/GoldHEN_Plugins_SDK
+              mkdir -p "$OO_PS4_TOOLCHAIN/bin/linux"
+              cp /workspace/deps/create-fself-linux "$OO_PS4_TOOLCHAIN/bin/linux/create-fself"
+              chmod +x "$OO_PS4_TOOLCHAIN/bin/linux/create-fself"
               sed -i "s/--format=bsd //g" "$GOLDHEN_SDK/Makefile"
               test -f "$OO_PS4_TOOLCHAIN/link.x"
               make -C "$GOLDHEN_SDK" AR=ar
