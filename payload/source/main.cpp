@@ -16,7 +16,11 @@ namespace {
         {(char*)"police"}, {(char*)"police2"}, {(char*)"fbi"}, {(char*)"fbi2"},
         {(char*)"ambulance"}, {(char*)"firetruk"}, {(char*)"burrito"}, {(char*)"rumpo"},
         {(char*)"buzzard"}, {(char*)"frogger"}, {(char*)"maverick"}, {(char*)"dodo"},
-        {(char*)"dinghy"}, {(char*)"submersible"}
+        {(char*)"dinghy"}, {(char*)"submersible"},
+        {(char*)"entity2"}, {(char*)"fagaloa"}, {(char*)"gb200"}, {(char*)"hotring"},
+        {(char*)"taipan"}, {(char*)"ellie"}, {(char*)"tezeract"}, {(char*)"caracara"},
+        {(char*)"flashgt"}, {(char*)"seasparrow"}, {(char*)"issi3"}, {(char*)"dominator3"},
+        {(char*)"tyrant"}, {(char*)"michelli"}, {(char*)"cheburek"}
     };
     const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
     bool menuOpen = false;
