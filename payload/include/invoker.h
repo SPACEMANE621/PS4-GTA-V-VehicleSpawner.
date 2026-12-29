@@ -1,7 +1,6 @@
 #pragma once
 
 #include "types.h"
-#include <utility>
 
 struct NativeArg_s {
 	u64* returnValue;
@@ -34,7 +33,7 @@ template<typename N, typename... A>
 N invoke(u64 nativeAddress, A &&... args)
 {
 	resetArgs();
-	int dummy[] = { 0, ((void)pushArg(std::forward<A>(args)), 0) ... };
+	int dummy[] = { 0, ((void)pushArg(args), 0) ... };
 	((void(*)(NativeArg_s*))(void*)nativeAddress)(&nativeArg);
 	setVectors();
 	return getReturn<N>();
