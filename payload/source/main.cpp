@@ -46,7 +46,7 @@ void drawMenu() {
     GRAPHICS::DRAW_RECT(0.17f, 0.24f, 0.29f, 0.36f, 8, 15, 25, 220);
     GRAPHICS::DRAW_RECT(0.17f, 0.075f, 0.29f, 0.055f, 20, 115, 190, 245);
     drawText("PS4 VEHICLE SPAWNER", 0.045f, 0.058f, 0.34f, 255, 255, 255, 255);
-    drawText("D-PAD UP/DOWN: SELECT   X: SPAWN   O: CLOSE", 0.045f, 0.105f, 0.22f, 190, 210, 225, 255);
+    drawText("HOLD R3 + D-PAD RIGHT: MENU   UP/DOWN: SELECT   X: SPAWN   O: CLOSE", 0.045f, 0.105f, 0.19f, 190, 210, 225, 255);
     int first = selected - 5;
     if (first < 0) first = 0;
     if (first > vehicleCount - 10) first = vehicleCount - 10;
@@ -99,8 +99,13 @@ void updatePendingSpawn() {
 void* vehicleSpawnerThread(void*) {
     while (pluginRunning) {
         updatePendingSpawn();
-        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_LB) &&
-            CONTROLS::IS_CONTROL_PRESSED(0, INPUT_FRONTEND_RB)) {
+        const bool r3Held =
+            CONTROLS::IS_CONTROL_PRESSED(0, 26) ||  // INPUT_LOOK_BEHIND (R3 on foot)
+            CONTROLS::IS_CONTROL_PRESSED(0, 79);    // INPUT_VEH_LOOK_BEHIND (R3 in vehicle)
+        const bool dpadRightPressed =
+            CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_RIGHT) ||
+            CONTROLS::IS_CONTROL_JUST_PRESSED(0, 74); // D-pad right in vehicle
+        if (r3Held && dpadRightPressed) {
             menuOpen = !menuOpen;
         }
         if (menuOpen) {
