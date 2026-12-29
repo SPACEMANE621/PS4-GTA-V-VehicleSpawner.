@@ -15,6 +15,8 @@ struct NativeArg_s {
 
 extern NativeArg_s nativeArg;
 
+extern u64 gameBase; // ASLR-adjusted GTA V process base address
+
 extern void resetArgs();
 extern void setVectors();
 
@@ -34,7 +36,7 @@ N invoke(u64 nativeAddress, A &&... args)
 {
 	resetArgs();
 	int dummy[] = { 0, ((void)pushArg(args), 0) ... };
-	((void(*)(NativeArg_s*))(void*)nativeAddress)(&nativeArg);
+	((void(*)(NativeArg_s*))(void*)(gameBase + nativeAddress - 0x00400000ULL))(&nativeArg);
 	setVectors();
 	return getReturn<N>();
 }
