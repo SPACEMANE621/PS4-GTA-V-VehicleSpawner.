@@ -136,7 +136,7 @@ extern "C" int32_t attr_public plugin_load(int32_t argc, const char* argv[]) {
     }
     OrbisPthread thread;
     pluginRunning = true;
-    int result = scePthreadCreate(&thread, NULL, vehicleSpawnerThread, NULL, "gta_vehicle_spawner");
+    int result = scePthreadCreate(&thread, NULL, (void*)vehicleSpawnerThread, NULL, "gta_vehicle_spawner");
     if (result != 0) {
         Notify(TEX_ICON_SYSTEM, "Vehicle Spawner thread failed: %d", result);
         return result;
@@ -152,12 +152,12 @@ extern "C" int32_t attr_public plugin_unload(int32_t argc, const char* argv[]) {
     return 0;
 }
 
-extern "C" s32 attr_module_hidden module_start(s64 argc, const void *args) {
+extern "C" int32_t attr_module_hidden module_start(int64_t argc, const void *args) {
     (void)argc; (void)args;
     return 0;
 }
 
-extern "C" s32 attr_module_hidden module_stop(s64 argc, const void *args) {
+extern "C" int32_t attr_module_hidden module_stop(int64_t argc, const void *args) {
     (void)argc; (void)args;
     return 0;
 }
