@@ -1,21 +1,17 @@
-name: Build PS4 vehicle spawner payload
-
+name: Build PS4 GTA V vehicle spawner BIN
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
-      - name: Build with the official OpenOrbis toolchain container
+      - name: Build raw PS4 payload BIN with OpenOrbis toolchain
         run: |
           docker pull openorbisofficial/toolchain:latest
           docker run --rm --user "$(id -u):$(id -g)" \
@@ -23,20 +19,24 @@ jobs:
             -w /workspace \
             openorbisofficial/toolchain:latest \
             bash -lc 'make -C payload clean && make -C payload'
-
-      - name: Verify output is a 64-bit x86-64 ELF
+      - name: Verify raw BIN and retained PS4 ELF intermediate
         run: |
           set -eux
+          test -s payload/PS4.bin
           test -s payload/PS4.elf
-          file payload/PS4.elf
+          file payload/PS4.bin payload/PS4.elf
           readelf -h payload/PS4.elf | tee elf-header.txt
           grep -q 'Class:.*ELF64' elf-header.txt
           grep -q 'Machine:.*Advanced Micro Devices X86-64' elf-header.txt
-
-      - name: Upload payload artifact
+          if head -c 4 payload/PS4.bin | grep -q "$(printf '\\177ELF')"; then
+            echo "Output is still an ELF, not a flat BIN"
+            exit 1
+          fi
+          sha256sum payload/PS4.bin
+      - name: Upload raw PS4 BIN artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PS4-GTA-V-VehicleSpawner-ELF
-          path: payload/PS4.elf
+          name: PS4-GTA-V-VehicleSpawner-BIN-CUSA00411-1.27
+          path: payload/PS4.bin
           if-no-files-found: error
           retention-days: 30
