@@ -14,5 +14,11 @@ typedef unsigned int u_int;
 #define attr_public __attribute__((visibility("default")))
 #define final_printf(a, ...) klog("[VehicleSpawner] " a, ##__VA_ARGS__)
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 void NotifyStatic(const char* IconUri, const char *text);
 void Notify(const char* IconUri, const char *FMT, ...);
+#ifdef __cplusplus
+}
+#endif
