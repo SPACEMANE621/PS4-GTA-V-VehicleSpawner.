@@ -55,7 +55,7 @@ jobs:
               make -C /workspace/plugin_src/vehicle_spawner clean all
               test -s /workspace/bin/plugins/prx_final/vehicle_spawner.prx
               test -s /workspace/bin/plugins/elf_final/vehicle_spawner.elf
-              file /workspace/bin/plugins/prx_final/vehicle_spawner.prx
+              stat -c "PRX size: %s bytes" /workspace/bin/plugins/prx_final/vehicle_spawner.prx
               readelf -h /workspace/bin/plugins/elf_final/vehicle_spawner.elf
               sha256sum /workspace/bin/plugins/prx_final/vehicle_spawner.prx
             '
