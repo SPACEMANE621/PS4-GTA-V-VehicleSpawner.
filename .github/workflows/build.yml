@@ -1,0 +1,42 @@
+name: Build PS4 vehicle spawner payload
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build with OpenOrbis toolchain
+        uses: OpenOrbis/toolchain-action@main
+        with:
+          version: v0.5.1
+          command: |
+            set -eux
+            make -C payload clean
+            make -C payload
+
+      - name: Verify output is a 64-bit x86-64 ELF
+        run: |
+          set -eux
+          test -s payload/PS4.elf
+          file payload/PS4.elf
+          readelf -h payload/PS4.elf | tee elf-header.txt
+          grep -q 'Class:.*ELF64' elf-header.txt
+          grep -q 'Machine:.*Advanced Micro Devices X86-64' elf-header.txt
+
+      - name: Upload payload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS4-GTA-V-VehicleSpawner-ELF
+          path: payload/PS4.elf
+          if-no-files-found: error
+          retention-days: 30
