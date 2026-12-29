@@ -77,7 +77,7 @@ jobs:
           
           Enable plugin loading in GoldHEN and reboot/reload the game.
           On successful plugin load, a PS4 notification confirms the plugin started.
-          In Story Mode, hold R1 and press L1 to open/close the menu.
+          In Story Mode, hold R3 and press D-pad Right to open/close the menu.
           D-pad Up/Down selects; X spawns; Circle closes.
           EOF
       - name: Upload GoldHEN PRX
