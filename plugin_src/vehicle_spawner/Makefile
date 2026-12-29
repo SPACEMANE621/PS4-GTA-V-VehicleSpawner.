@@ -35,7 +35,8 @@ CCX := clang++
 LD := ld.lld
 CDIR := linux
 endif
-$(shell mkdir -p $(INTDIR))
+$(INTDIR):
+	mkdir -p $(INTDIR) $(dir $(TARGET)) $(dir $(TARGET_ELF))
 $(TARGET): $(INTDIR) $(OBJS) plugin_common
 	$(LD) $(GH_SDK)/build/crtprx.o $(INTDIR)/*.o -o $(TARGET_ELF).elf $(LDFLAGS)
 	$(TOOLCHAIN)/bin/$(CDIR)/create-fself -in=$(TARGET_ELF).elf -out=$(TARGET_ELF).oelf --lib=$(TARGET).prx --paid 0x3800000000000011
