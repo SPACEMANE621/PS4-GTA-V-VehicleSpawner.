@@ -24,13 +24,13 @@ namespace {
     int lastFrame = -1;
 
     void drawText(char* value, float x, float y, float scale, int r, int g, int b, int a) {
-        HUD::SET_TEXT_FONT(0);
-        HUD::SET_TEXT_SCALE(scale, scale);
-        HUD::SET_TEXT_COLOUR(r, g, b, a);
-        HUD::SET_TEXT_OUTLINE();
-        HUD::BEGIN_TEXT_COMMAND_DISPLAY_TEXT((char*)"STRING");
-        HUD::ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(value);
-        HUD::END_TEXT_COMMAND_DISPLAY_TEXT(x, y);
+        UI::SET_TEXT_FONT(0);
+        UI::SET_TEXT_SCALE(scale, scale);
+        UI::SET_TEXT_COLOUR(r, g, b, a);
+        UI::SET_TEXT_OUTLINE();
+        UI::BEGIN_TEXT_COMMAND_DISPLAY_TEXT((char*)"STRING");
+        UI::ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(value);
+        UI::END_TEXT_COMMAND_DISPLAY_TEXT(x, y);
     }
 
     void drawMenu() {
@@ -54,8 +54,7 @@ namespace {
     }
 
     void spawnSelected() {
-        Hash model = VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_VARIATION ? 0 : 0;
-        model = MISC::GET_HASH_KEY(vehicles[selected].name);
+        Hash model = GAMEPLAY::GET_HASH_KEY(vehicles[selected].name);
         if (!STREAMING::IS_MODEL_IN_CDIMAGE(model) ||
             !STREAMING::IS_MODEL_VALID(model) ||
             !STREAMING::IS_MODEL_A_VEHICLE(model)) return;
