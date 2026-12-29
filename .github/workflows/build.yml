@@ -15,14 +15,14 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Build with OpenOrbis toolchain
-        uses: OpenOrbis/toolchain-action@main
-        with:
-          version: v0.5.1
-          command: |
-            set -eux
-            make -C payload clean
-            make -C payload
+      - name: Build with the official OpenOrbis toolchain container
+        run: |
+          docker pull openorbisofficial/toolchain:latest
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            openorbisofficial/toolchain:latest \
+            bash -lc 'make -C payload clean && make -C payload'
 
       - name: Verify output is a 64-bit x86-64 ELF
         run: |
