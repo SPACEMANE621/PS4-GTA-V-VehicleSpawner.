@@ -12,7 +12,7 @@ SRC := $(wildcard source/*.cpp) $(wildcard source/*.s)
 OBJS := $(patsubst source/%.cpp,$(BUILD)/%.o,$(filter %.cpp,$(SRC))) \
         $(patsubst source/%.s,$(BUILD)/%.o,$(filter %.s,$(SRC)))
 
-COMMON := --target=x86_64-scei-ps4 -march=btver2 -mtune=btver2 -m64 -fPIC -fno-builtin -nostdlib -nostartfiles -mcmodel=large -masm=intel -O2 -Wall -Wextra -Iinclude -DTEXT_ADDRESS=$(TEXT) -DDATA_ADDRESS=$(DATA)
+COMMON := --target=x86_64-scei-ps4 -march=btver2 -mtune=btver2 -m64 -fPIC -fno-stack-protector -fno-builtin -nostdlib -nostartfiles -mcmodel=large -masm=intel -O2 -Wall -Wextra -Iinclude -DTEXT_ADDRESS=$(TEXT) -DDATA_ADDRESS=$(DATA)
 LDFLAGS := -m elf_x86_64 -T linker.x --build-id=none
 
 .PHONY: all clean
