@@ -81,6 +81,8 @@ namespace {
         pendingModel = 0;
 }
 
+}
+
 extern "C" void _main(void) {
     if (lastFrame < 0) {
         initLibs();
