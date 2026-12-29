@@ -1,5 +1,6 @@
 #include "invoker.h"
 
+u64 gameBase = 0;
 NativeArg_s nativeArg;
 u64 args[30];
 
