@@ -34,7 +34,7 @@ jobs:
               export OO_PS4_TOOLCHAIN="$TOOLCHAIN_ROOT"
               export GOLDHEN_SDK=/workspace/deps/GoldHEN_Plugins_SDK
               test -f "$OO_PS4_TOOLCHAIN/link.x"
-              make -C "$GOLDHEN_SDK"
+              make -C "$GOLDHEN_SDK" AR=ar
               make -C /workspace/plugin_src/vehicle_spawner clean all
               test -s /workspace/bin/plugins/prx_final/vehicle_spawner.prx
               test -s /workspace/bin/plugins/elf_final/vehicle_spawner.elf
