@@ -1,4 +1,4 @@
-name: Build PS4 GTA V vehicle spawner BIN
+name: Build GTA V GoldHEN vehicle spawner PRX
 on:
   push:
     branches: [main]
@@ -9,34 +9,64 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check out source
+      - name: Check out vehicle spawner
         uses: actions/checkout@v4
-      - name: Build raw PS4 payload BIN with OpenOrbis toolchain
+      - name: Check out GoldHEN Plugin SDK
+        uses: actions/checkout@v4
+        with:
+          repository: GoldHEN/GoldHEN_Plugins_SDK
+          path: deps/GoldHEN_Plugins_SDK
+      - name: Build GoldHEN plugin PRX with OpenOrbis
         run: |
           docker pull openorbisofficial/toolchain:latest
           docker run --rm --user "$(id -u):$(id -g)" \
             -v "${GITHUB_WORKSPACE}:/workspace" \
             -w /workspace \
             openorbisofficial/toolchain:latest \
-            bash -lc 'make -C payload clean && make -C payload'
-      - name: Verify raw BIN and retained PS4 ELF intermediate
+            bash -lc '
+              set -eux
+              TOOLCHAIN_ROOT="${OO_PS4_TOOLCHAIN:-}"
+              if [ -z "$TOOLCHAIN_ROOT" ]; then
+                CREATE_FSELF="$(find / -type f -path "*/bin/linux/create-fself" -print -quit 2>/dev/null)"
+                test -n "$CREATE_FSELF"
+                TOOLCHAIN_ROOT="$(dirname "$(dirname "$(dirname "$CREATE_FSELF")")")"
+              fi
+              export OO_PS4_TOOLCHAIN="$TOOLCHAIN_ROOT"
+              export GOLDHEN_SDK=/workspace/deps/GoldHEN_Plugins_SDK
+              test -f "$OO_PS4_TOOLCHAIN/link.x"
+              make -C "$GOLDHEN_SDK"
+              make -C /workspace/plugin_src/vehicle_spawner clean all
+              test -s /workspace/bin/plugins/prx_final/vehicle_spawner.prx
+              test -s /workspace/bin/plugins/elf_final/vehicle_spawner.elf
+              file /workspace/bin/plugins/prx_final/vehicle_spawner.prx
+              readelf -h /workspace/bin/plugins/elf_final/vehicle_spawner.elf
+              sha256sum /workspace/bin/plugins/prx_final/vehicle_spawner.prx
+            '
+      - name: Package plugin and install configuration
         run: |
-          set -eux
-          test -s payload/PS4.bin
-          test -s payload/PS4.elf
-          file payload/PS4.bin payload/PS4.elf
-          readelf -h payload/PS4.elf | tee elf-header.txt
-          grep -q 'Class:.*ELF64' elf-header.txt
-          grep -q 'Machine:.*Advanced Micro Devices X86-64' elf-header.txt
-          if head -c 4 payload/PS4.bin | grep -q "$(printf '\\177ELF')"; then
-            echo "Output is still an ELF, not a flat BIN"
-            exit 1
-          fi
-          sha256sum payload/PS4.bin
-      - name: Upload raw PS4 BIN artifact
+          mkdir -p dist
+          cp bin/plugins/prx_final/vehicle_spawner.prx dist/gta_vehicle_spawner.prx
+          cp plugins.ini dist/plugins.ini
+          cat > dist/INSTALL.txt <<'EOF'
+          GTA V Vehicle Spawner - GoldHEN PRX
+          Target: PS4 GTA V CUSA00411, game update 1.27
+          
+          Copy gta_vehicle_spawner.prx to:
+            /data/GoldHEN/plugins/gta_vehicle_spawner.prx
+          
+          Add this section to /data/GoldHEN/plugins.ini:
+            [CUSA00411]
+            /data/GoldHEN/plugins/gta_vehicle_spawner.prx
+          
+          Enable plugin loading in GoldHEN and reboot/reload the game.
+          On successful plugin load, a PS4 notification confirms the plugin started.
+          In Story Mode, hold R1 and press L1 to open/close the menu.
+          D-pad Up/Down selects; X spawns; Circle closes.
+          EOF
+      - name: Upload GoldHEN PRX
         uses: actions/upload-artifact@v4
         with:
-          name: PS4-GTA-V-VehicleSpawner-BIN-CUSA00411-1.27
-          path: payload/PS4.bin
+          name: GTA-V-VehicleSpawner-PRX-CUSA00411-1.27
+          path: dist/*
           if-no-files-found: error
           retention-days: 30
