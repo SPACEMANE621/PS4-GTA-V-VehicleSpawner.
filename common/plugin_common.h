@@ -1,4 +1,6 @@
 #pragma once
+typedef unsigned short u_short;
+typedef unsigned int u_int;
 #include "git_ver.h"
 #include <Common.h>
 #include <GoldHEN.h>
