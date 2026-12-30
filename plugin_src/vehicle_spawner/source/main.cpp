@@ -40,6 +40,9 @@ const uint8_t kExpectedHook[kHookLength] = {
 };
 uint8_t originalBridge[kBridgeLength] = {};
 uint64_t bridgeAddress = 0;
+void *bridgeRegionStart = nullptr;
+void *bridgeRegionEnd = nullptr;
+int32_t bridgeOriginalProtection = 0;
 bool hookInstalled = false;
 volatile uint32_t callbacksInFlight = 0;
 volatile bool callbackEnabled = false;
@@ -165,10 +168,22 @@ bool installScriptHook() {
     memcpy(currentHook, (const void*)hookAddress, kHookLength);
     if (memcmp(currentHook, kExpectedHook, kHookLength) != 0) return false;
 
-    // Save the original payload-slot bytes so unload can restore them.
-    memcpy(originalBridge, (const void*)bridgeAddress, kBridgeLength);
-    if (sceKernelMprotect((void*)bridgeAddress, kBridgeLength, 7) < 0)
+    // Query the containing VM region first: sceKernelMprotect requires the
+    // mapped region boundaries, and unload must restore the original rights.
+    if (sceKernelQueryMemoryProtection((void*)bridgeAddress, &bridgeRegionStart,
+                                       &bridgeRegionEnd, &bridgeOriginalProtection) < 0 ||
+        !bridgeRegionStart || !bridgeRegionEnd ||
+        (uintptr_t)bridgeRegionEnd <= (uintptr_t)bridgeRegionStart)
         return false;
+
+    const size_t bridgeRegionSize =
+        (size_t)((uintptr_t)bridgeRegionEnd - (uintptr_t)bridgeRegionStart);
+    if (sceKernelMprotect(bridgeRegionStart, bridgeRegionSize,
+                          bridgeOriginalProtection | 2) < 0)
+        return false;
+
+    // Save the original payload-slot bytes only after write access succeeds.
+    memcpy(originalBridge, (const void*)bridgeAddress, kBridgeLength);
 
     // Absolute indirect jump: FF 25 00 00 00 00 + 64-bit callback address.
     // The game's existing call instruction already targets this payload slot.
@@ -189,12 +204,22 @@ void removeScriptHook() {
     // The game call site remains untouched. Stop new callback work, then
     // wait for any invocation already inside the payload bridge to finish.
     while (__atomic_load_n(&callbacksInFlight, __ATOMIC_ACQUIRE) != 0) {}
-    if (hookInstalled &&
-        sceKernelMprotect((void*)bridgeAddress, kBridgeLength, 7) >= 0) {
-        memcpy((void*)bridgeAddress, originalBridge, kBridgeLength);
-        __builtin___clear_cache((char*)bridgeAddress, (char*)(bridgeAddress + kBridgeLength));
+    if (hookInstalled && bridgeRegionStart && bridgeRegionEnd) {
+        const size_t bridgeRegionSize =
+            (size_t)((uintptr_t)bridgeRegionEnd - (uintptr_t)bridgeRegionStart);
+        if (sceKernelMprotect(bridgeRegionStart, bridgeRegionSize,
+                              bridgeOriginalProtection | 2) >= 0) {
+            memcpy((void*)bridgeAddress, originalBridge, kBridgeLength);
+            __builtin___clear_cache((char*)bridgeAddress,
+                                    (char*)(bridgeAddress + kBridgeLength));
+            sceKernelMprotect(bridgeRegionStart, bridgeRegionSize,
+                              bridgeOriginalProtection);
+        }
     }
     hookInstalled = false;
+    bridgeRegionStart = nullptr;
+    bridgeRegionEnd = nullptr;
+    bridgeOriginalProtection = 0;
 }
 }
 
