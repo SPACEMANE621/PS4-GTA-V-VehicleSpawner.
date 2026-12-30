@@ -21,7 +21,7 @@ If either signature check fails, installation is refused rather than patching an
 - X: spawn selected vehicle.
 - Circle: close.
 
-The current catalogue contains 65 vehicle model names, including the Deluxo. It is not yet the complete GTA Online vehicle catalogue.
+The catalogue is restricted to 52 vehicle models available in the GTA V 1.27-era game data, including the Ill-Gotten Gains Part 1 additions. Later DLC vehicles are intentionally excluded: the Deluxo arrived with The Doomsday Heist update in December 2017, so it cannot be spawned from an unmodified 1.27 game build. Supporting it requires targeting a later game update and replacing the 1.27 native addresses with that update's verified addresses.
 
 ## Installation
 
