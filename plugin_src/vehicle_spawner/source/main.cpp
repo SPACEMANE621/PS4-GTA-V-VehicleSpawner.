@@ -35,9 +35,9 @@ const uint64_t kBridgeOffset = 0x31B61A4ULL;
 const size_t kHookLength = 10;
 const size_t kBridgeLength = 14;
 const uint8_t kExpectedHook[kHookLength] = {
-    0x48, 0xC7, 0xC1, 0xB0, 0xD2, 0xB9, 0x02, 0xFF, 0xD1, 0x90
+    // GTA V 1.27 already calls the Native Caller payload slot at 0x31B61A4.
+    0x48, 0xC7, 0xC1, 0xA4, 0x61, 0x1B, 0x03, 0xFF, 0xD1, 0x90
 };
-uint8_t originalHook[kHookLength] = {};
 uint8_t originalBridge[kBridgeLength] = {};
 uint64_t bridgeAddress = 0;
 bool hookInstalled = false;
@@ -47,7 +47,6 @@ bool menuOpen = false;
 int selected = 0;
 Hash pendingModel = 0;
 int lastFrame = -1;
-uint64_t hookAddress = 0;
 
 void drawText(const char *value, float x, float y, float scale, int r, int g, int b, int a) {
     UI::SET_TEXT_FONT(0);
@@ -156,57 +155,39 @@ bool installScriptHook() {
     memcpy(&signature, (const void*)checkAddress, sizeof(signature));
     if (signature != kGameCheck127) return false;
 
-    hookAddress = gameBase + kScriptHookOffset - 0x400000ULL;
+    const uint64_t hookAddress = gameBase + kScriptHookOffset - 0x400000ULL;
     bridgeAddress = gameBase + kBridgeOffset - 0x400000ULL;
     if (bridgeAddress == 0 || bridgeAddress > (uint64_t)INT32_MAX) return false;
 
-    // Fail closed unless this is the exact unmodified 1.27 call site.
+    // This is the exact Native Caller call site for GTA V 1.27. It already
+    // calls 0x31B61A4; only the payload slot needs to be populated.
     uint8_t currentHook[kHookLength] = {};
     memcpy(currentHook, (const void*)hookAddress, kHookLength);
     if (memcmp(currentHook, kExpectedHook, kHookLength) != 0) return false;
 
-    // Save the original call site and the executable code-cave bytes.
-    memcpy(originalHook, currentHook, kHookLength);
+    // Save the original payload-slot bytes so unload can restore them.
     memcpy(originalBridge, (const void*)bridgeAddress, kBridgeLength);
-
     if (sceKernelMprotect((void*)bridgeAddress, kBridgeLength, 7) < 0)
         return false;
-    if (sceKernelMprotect((void*)hookAddress, kHookLength, 7) < 0) {
-        memcpy((void*)bridgeAddress, originalBridge, kBridgeLength);
-        __builtin___clear_cache((char*)bridgeAddress, (char*)(bridgeAddress + kBridgeLength));
-        return false;
-    }
 
     // Absolute indirect jump: FF 25 00 00 00 00 + 64-bit callback address.
-    // The low-address call-site bridge removes the old rel32 reach limitation.
+    // The game's existing call instruction already targets this payload slot.
     uint8_t bridge[kBridgeLength] = {0xFF, 0x25, 0, 0, 0, 0};
     const uint64_t callbackAddress = (uint64_t)(uintptr_t)&vehicleSpawnerScriptHook;
     memcpy(&bridge[6], &callbackAddress, sizeof(callbackAddress));
 
-    // The 1.27 Native Caller hook site is a call replacement, not a function
-    // entry detour: mov rcx, imm32; call rcx; nop. Its callback returns TRUE.
-    uint8_t patch[kHookLength] = {0x48, 0xC7, 0xC1, 0, 0, 0, 0, 0xFF, 0xD1, 0x90};
-    const uint32_t bridge32 = (uint32_t)bridgeAddress;
-    memcpy(&patch[3], &bridge32, sizeof(bridge32));
-
-    callbackEnabled = true;
+    // Publish the completed bridge before allowing its callback to run.
     memcpy((void*)bridgeAddress, bridge, sizeof(bridge));
-    memcpy((void*)hookAddress, patch, sizeof(patch));
     __builtin___clear_cache((char*)bridgeAddress, (char*)(bridgeAddress + kBridgeLength));
-    __builtin___clear_cache((char*)hookAddress, (char*)(hookAddress + kHookLength));
+    callbackEnabled = true;
     hookInstalled = true;
     return true;
 }
 
 void removeScriptHook() {
     callbackEnabled = false;
-    if (hookInstalled &&
-        sceKernelMprotect((void*)hookAddress, kHookLength, 7) >= 0) {
-        memcpy((void*)hookAddress, originalHook, kHookLength);
-        __builtin___clear_cache((char*)hookAddress, (char*)(hookAddress + kHookLength));
-    }
-
-    // The hook is removed first; wait for any callback already in progress.
+    // The game call site remains untouched. Stop new callback work, then
+    // wait for any invocation already inside the payload bridge to finish.
     while (__atomic_load_n(&callbacksInFlight, __ATOMIC_ACQUIRE) != 0) {}
     if (hookInstalled &&
         sceKernelMprotect((void*)bridgeAddress, kBridgeLength, 7) >= 0) {
