@@ -33,9 +33,12 @@ const uint64_t kGameCheck127 = 0xD089000000A78388ULL;
 const uint64_t kScriptHookOffset = 0xFBDD59ULL;
 const uint64_t kBridgeOffset = 0x31B61A4ULL;
 const size_t kHookLength = 10;
-const size_t kBridgePageSize = 0x1000;
+const size_t kBridgeLength = 14;
+const uint8_t kExpectedHook[kHookLength] = {
+    0x48, 0xC7, 0xC1, 0xB0, 0xD2, 0xB9, 0x02, 0xFF, 0xD1, 0x90
+};
 uint8_t originalHook[kHookLength] = {};
-void *bridgeMapping = nullptr;
+uint8_t originalBridge[kBridgeLength] = {};
 uint64_t bridgeAddress = 0;
 bool hookInstalled = false;
 volatile uint32_t callbacksInFlight = 0;
@@ -157,39 +160,39 @@ bool installScriptHook() {
     bridgeAddress = gameBase + kBridgeOffset - 0x400000ULL;
     if (bridgeAddress == 0 || bridgeAddress > (uint64_t)INT32_MAX) return false;
 
-    // Reserve the known 1.27 Native Caller payload slot without replacing
-    // an existing mapping. The call-site's imm32 can reach this low address.
-    void *mapped = nullptr;
-    int mapResult = sceKernelMmap((void*)bridgeAddress, kBridgePageSize, 7,
-                                  0x1000 | 0x2, -1, 0, &mapped);
-    if (mapResult < 0 || mapped != (void*)bridgeAddress) {
-        if (mapped) sceKernelMunmap(mapped, kBridgePageSize);
+    // Fail closed unless this is the exact unmodified 1.27 call site.
+    uint8_t currentHook[kHookLength] = {};
+    memcpy(currentHook, (const void*)hookAddress, kHookLength);
+    if (memcmp(currentHook, kExpectedHook, kHookLength) != 0) return false;
+
+    // Save the original call site and the executable code-cave bytes.
+    memcpy(originalHook, currentHook, kHookLength);
+    memcpy(originalBridge, (const void*)bridgeAddress, kBridgeLength);
+
+    if (sceKernelMprotect((void*)bridgeAddress, kBridgeLength, 7) < 0)
+        return false;
+    if (sceKernelMprotect((void*)hookAddress, kHookLength, 7) < 0) {
+        memcpy((void*)bridgeAddress, originalBridge, kBridgeLength);
+        __builtin___clear_cache((char*)bridgeAddress, (char*)(bridgeAddress + kBridgeLength));
         return false;
     }
-    bridgeMapping = mapped;
 
-    // FF 25 00 00 00 00 [absolute 64-bit callback address].
-    // This indirect jump has no rel32 range limit.
-    uint8_t bridge[14] = {0xFF, 0x25, 0, 0, 0, 0};
+    // Absolute indirect jump: FF 25 00 00 00 00 + 64-bit callback address.
+    // The low-address call-site bridge removes the old rel32 reach limitation.
+    uint8_t bridge[kBridgeLength] = {0xFF, 0x25, 0, 0, 0, 0};
     const uint64_t callbackAddress = (uint64_t)(uintptr_t)&vehicleSpawnerScriptHook;
     memcpy(&bridge[6], &callbackAddress, sizeof(callbackAddress));
-    memcpy(bridgeMapping, bridge, sizeof(bridge));
-    __builtin___clear_cache((char*)bridgeMapping, (char*)bridgeMapping + sizeof(bridge));
 
-    memcpy(originalHook, (const void*)hookAddress, kHookLength);
-    // Exact 1.27 Native Caller call-site form: mov rcx, imm32; call rcx; nop.
+    // The 1.27 Native Caller hook site is a call replacement, not a function
+    // entry detour: mov rcx, imm32; call rcx; nop. Its callback returns TRUE.
     uint8_t patch[kHookLength] = {0x48, 0xC7, 0xC1, 0, 0, 0, 0, 0xFF, 0xD1, 0x90};
     const uint32_t bridge32 = (uint32_t)bridgeAddress;
     memcpy(&patch[3], &bridge32, sizeof(bridge32));
 
-    if (sceKernelMprotect((void*)hookAddress, kHookLength, 7) < 0) {
-        sceKernelMunmap(bridgeMapping, kBridgePageSize);
-        bridgeMapping = nullptr;
-        return false;
-    }
-
     callbackEnabled = true;
+    memcpy((void*)bridgeAddress, bridge, sizeof(bridge));
     memcpy((void*)hookAddress, patch, sizeof(patch));
+    __builtin___clear_cache((char*)bridgeAddress, (char*)(bridgeAddress + kBridgeLength));
     __builtin___clear_cache((char*)hookAddress, (char*)(hookAddress + kHookLength));
     hookInstalled = true;
     return true;
@@ -203,12 +206,12 @@ void removeScriptHook() {
         __builtin___clear_cache((char*)hookAddress, (char*)(hookAddress + kHookLength));
     }
 
-    // Do not release the bridge while a callback is still executing.
-    for (volatile uint32_t spin = 0; spin < 10000000 &&
-         __atomic_load_n(&callbacksInFlight, __ATOMIC_ACQUIRE) != 0; ++spin) {}
-    if (bridgeMapping && __atomic_load_n(&callbacksInFlight, __ATOMIC_ACQUIRE) == 0) {
-        sceKernelMunmap(bridgeMapping, kBridgePageSize);
-        bridgeMapping = nullptr;
+    // The hook is removed first; wait for any callback already in progress.
+    while (__atomic_load_n(&callbacksInFlight, __ATOMIC_ACQUIRE) != 0) {}
+    if (hookInstalled &&
+        sceKernelMprotect((void*)bridgeAddress, kBridgeLength, 7) >= 0) {
+        memcpy((void*)bridgeAddress, originalBridge, kBridgeLength);
+        __builtin___clear_cache((char*)bridgeAddress, (char*)(bridgeAddress + kBridgeLength));
     }
     hookInstalled = false;
 }
