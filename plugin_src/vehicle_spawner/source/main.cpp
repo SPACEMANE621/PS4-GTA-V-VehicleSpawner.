@@ -13,7 +13,7 @@ attr_public uint32_t g_pluginVersion = 0x00000101;
 }
 
 namespace {
-struct VehicleEntry { const char *name; };
+struct VehicleEntry { const char *name; const char *label; };
 VehicleEntry vehicles[] = {
     {"adder"}, {"zentorno"}, {"osiris"}, {"turismor"}, {"entityxf"},
     {"cheetah"}, {"infernus"}, {"vacca"}, {"voltic"}, {"bullet"}, {"rapidgt"},
@@ -26,17 +26,17 @@ VehicleEntry vehicles[] = {
     {"submersible"}, {"virgo"}, {"feltzer3"}, {"windsor"}, {"luxor2"}, {"swift2"},
 
     // Wacky / special vehicles available by the PS4 1.43-era online content.
-    {"dune2"}, {"raptor"}, {"tornado5"},
-    {"dune4"}, {"dune5"}, {"phantom2"}, {"voltic2"}, {"ruiner2"},
-    {"blazer5"}, {"technical2"}, {"wastelander"}, {"boxville5"},
+    {"dune2", "Space Docker"}, {"raptor", "BF Raptor"}, {"tornado5", "Tornado Rat Rod"},
+    {"dune4", "Ramp Buggy"}, {"dune5", "Ramp Buggy (alternate)"}, {"phantom2", "Phantom Wedge"}, {"voltic2", "Rocket Voltic"}, {"ruiner2", "Ruiner 2000"},
+    {"blazer5", "Blazer Aqua"}, {"technical2", "Technical Aqua"}, {"wastelander", "Wastelander"}, {"boxville5", "Armored Boxville"},
 
     // Doomsday Heist special vehicles and unusual additions.
-    {"deluxo"}, {"stromberg"}, {"thruster"}, {"rcv"}, {"chernobog"},
-    {"barrage"}, {"khanjali"}, {"akula"}, {"volatol"}, {"avenger"},
-    {"comet4"}, {"pariah"}, {"raiden"}, {"sc1"}, {"riata"}, {"yosemite"},
-    {"comet5"}, {"190z"}, {"hustler"}, {"kamacho"}, {"neon"},
-    {"revolter"}, {"gt500"}, {"viseris"}, {"savestra"}, {"autarch"},
-    {"hermes"}, {"streiter"}
+    {"deluxo", "Deluxo"}, {"stromberg", "Stromberg"}, {"thruster", "Thruster Jetpack"}, {"rcv", "RCV Riot Van"}, {"chernobog", "Chernobog"},
+    {"barrage", "Barrage"}, {"khanjali", "Khanjali Tank"}, {"akula", "Akula"}, {"volatol", "Volatol"}, {"avenger", "Avenger"},
+    {"comet4", "Comet Safari"}, {"pariah", "Ocelot Pariah"}, {"raiden", "Coil Raiden"}, {"sc1", "Ubermacht SC1"}, {"riata", "Vapid Riata"}, {"yosemite", "Declasse Yosemite"},
+    {"comet5", "Comet SR"}, {"190z", "Karin 190z"}, {"hustler", "Vapid Hustler"}, {"kamacho", "Canis Kamacho"}, {"neon", "Pfister Neon"},
+    {"revolter", "Ubermacht Revolter"}, {"gt500", "Grotti GT500"}, {"viseris", "Lampadati Viseris"}, {"savestra", "Annis Savestra"}, {"autarch", "Overflod Autarch"},
+    {"hermes", "Albany Hermes"}, {"streiter", "Benefactor Streiter"}
 };
 const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
 const uint64_t kGameCheckAddress = 0xD8F304ULL;
@@ -86,7 +86,7 @@ void drawMenu() {
         float y = 0.145f + (float)i * 0.027f;
         if (index == selected)
             GRAPHICS::DRAW_RECT(0.17f, y + 0.008f, 0.27f, 0.025f, 20, 115, 190, 220);
-        drawText(vehicles[index].name, 0.055f, y, 0.25f,
+        drawText(vehicles[index].label ? vehicles[index].label : vehicles[index].name, 0.055f, y, 0.25f,
                  index == selected ? 255 : 220,
                  index == selected ? 255 : 230,
                  index == selected ? 255 : 240, 255);
@@ -103,7 +103,7 @@ void spawnSelected() {
         return;
     }
     pendingModel = model;
-    pendingVehicleName = vehicles[selected].name;
+    pendingVehicleName = vehicles[selected].label ? vehicles[selected].label : vehicles[selected].name;
     STREAMING::REQUEST_MODEL(model);
 }
 
