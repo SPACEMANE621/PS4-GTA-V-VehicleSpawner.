@@ -31,9 +31,15 @@ const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
 const uint64_t kGameCheckOffset = 0xD8F304ULL;
 const uint64_t kGameCheck127 = 0xD089000000A78388ULL;
 const uint64_t kScriptHookOffset = 0xFBDD59ULL;
+const uint64_t kBridgeOffset = 0x31B61A4ULL;
 const size_t kHookLength = 10;
+const size_t kBridgePageSize = 0x1000;
 uint8_t originalHook[kHookLength] = {};
+void *bridgeMapping = nullptr;
+uint64_t bridgeAddress = 0;
 bool hookInstalled = false;
+volatile uint32_t callbacksInFlight = 0;
+volatile bool callbackEnabled = false;
 bool menuOpen = false;
 int selected = 0;
 Hash pendingModel = 0;
@@ -105,49 +111,84 @@ void updatePendingSpawn() {
 }
 
 BOOL vehicleSpawnerScriptHook() {
-    const int frame = GAMEPLAY::GET_FRAME_COUNT();
-    if (frame == lastFrame) return true;
-    lastFrame = frame;
-
-    updatePendingSpawn();
-    const bool r3Held =
-        CONTROLS::IS_CONTROL_PRESSED(0, 26) ||
-        CONTROLS::IS_CONTROL_PRESSED(0, 79);
-    const bool dpadRightPressed =
-        CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_RIGHT);
-    if (r3Held && dpadRightPressed) menuOpen = !menuOpen;
-
-    if (menuOpen) {
-        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_UP))
-            selected = (selected - 1 + vehicleCount) % vehicleCount;
-        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_DOWN))
-            selected = (selected + 1) % vehicleCount;
-        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_X))
-            spawnSelected();
-        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_CANCEL))
-            menuOpen = false;
-        if (menuOpen) drawMenu();
+    __atomic_add_fetch(&callbacksInFlight, 1, __ATOMIC_ACQUIRE);
+    if (!callbackEnabled) {
+        __atomic_sub_fetch(&callbacksInFlight, 1, __ATOMIC_RELEASE);
+        return true;
     }
+
+    const int frame = GAMEPLAY::GET_FRAME_COUNT();
+    if (frame != lastFrame) {
+        lastFrame = frame;
+        updatePendingSpawn();
+        const bool r3Held =
+            CONTROLS::IS_CONTROL_PRESSED(0, 26) ||
+            CONTROLS::IS_CONTROL_PRESSED(0, 79);
+        const bool dpadRightPressed =
+            CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_RIGHT);
+        if (r3Held && dpadRightPressed) menuOpen = !menuOpen;
+
+        if (menuOpen) {
+            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_UP))
+                selected = (selected - 1 + vehicleCount) % vehicleCount;
+            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_DOWN))
+                selected = (selected + 1) % vehicleCount;
+            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_X))
+                spawnSelected();
+            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_CANCEL))
+                menuOpen = false;
+            if (menuOpen) drawMenu();
+        }
+    }
+
+    __atomic_sub_fetch(&callbacksInFlight, 1, __ATOMIC_RELEASE);
     return true;
 }
 
 bool installScriptHook() {
     if (!gameBase) return false;
+
+    uint64_t signature = 0;
     const uint64_t checkAddress = gameBase + kGameCheckOffset - 0x400000ULL;
-    const uint64_t signature = *(volatile const uint64_t*)checkAddress;
+    memcpy(&signature, (const void*)checkAddress, sizeof(signature));
     if (signature != kGameCheck127) return false;
 
     hookAddress = gameBase + kScriptHookOffset - 0x400000ULL;
-    const int64_t displacement =
-        (int64_t)(uintptr_t)&vehicleSpawnerScriptHook - (int64_t)(hookAddress + 5);
-    if (displacement < INT32_MIN || displacement > INT32_MAX) return false;
+    bridgeAddress = gameBase + kBridgeOffset - 0x400000ULL;
+    if (bridgeAddress == 0 || bridgeAddress > (uint64_t)INT32_MAX) return false;
+
+    // Reserve the known 1.27 Native Caller payload slot without replacing
+    // an existing mapping. The call-site's imm32 can reach this low address.
+    void *mapped = nullptr;
+    int mapResult = sceKernelMmap((void*)bridgeAddress, kBridgePageSize, 7,
+                                  0x1000 | 0x2, -1, 0, &mapped);
+    if (mapResult < 0 || mapped != (void*)bridgeAddress) {
+        if (mapped) sceKernelMunmap(mapped, kBridgePageSize);
+        return false;
+    }
+    bridgeMapping = mapped;
+
+    // FF 25 00 00 00 00 [absolute 64-bit callback address].
+    // This indirect jump has no rel32 range limit.
+    uint8_t bridge[14] = {0xFF, 0x25, 0, 0, 0, 0};
+    const uint64_t callbackAddress = (uint64_t)(uintptr_t)&vehicleSpawnerScriptHook;
+    memcpy(&bridge[6], &callbackAddress, sizeof(callbackAddress));
+    memcpy(bridgeMapping, bridge, sizeof(bridge));
+    __builtin___clear_cache((char*)bridgeMapping, (char*)bridgeMapping + sizeof(bridge));
 
     memcpy(originalHook, (const void*)hookAddress, kHookLength);
-    uint8_t patch[kHookLength] = {0xE8, 0, 0, 0, 0, 0x90, 0x90, 0x90, 0x90, 0x90};
-    const int32_t relative = (int32_t)displacement;
-    memcpy(&patch[1], &relative, sizeof(relative));
+    // Exact 1.27 Native Caller call-site form: mov rcx, imm32; call rcx; nop.
+    uint8_t patch[kHookLength] = {0x48, 0xC7, 0xC1, 0, 0, 0, 0, 0xFF, 0xD1, 0x90};
+    const uint32_t bridge32 = (uint32_t)bridgeAddress;
+    memcpy(&patch[3], &bridge32, sizeof(bridge32));
 
-    if (sceKernelMprotect((void*)hookAddress, kHookLength, 7) < 0) return false;
+    if (sceKernelMprotect((void*)hookAddress, kHookLength, 7) < 0) {
+        sceKernelMunmap(bridgeMapping, kBridgePageSize);
+        bridgeMapping = nullptr;
+        return false;
+    }
+
+    callbackEnabled = true;
     memcpy((void*)hookAddress, patch, sizeof(patch));
     __builtin___clear_cache((char*)hookAddress, (char*)(hookAddress + kHookLength));
     hookInstalled = true;
@@ -155,12 +196,21 @@ bool installScriptHook() {
 }
 
 void removeScriptHook() {
-    if (!hookInstalled) return;
-    sceKernelMprotect((void*)hookAddress, kHookLength, 7);
-    memcpy((void*)hookAddress, originalHook, kHookLength);
-    __builtin___clear_cache((char*)hookAddress, (char*)(hookAddress + kHookLength));
+    callbackEnabled = false;
+    if (hookInstalled &&
+        sceKernelMprotect((void*)hookAddress, kHookLength, 7) >= 0) {
+        memcpy((void*)hookAddress, originalHook, kHookLength);
+        __builtin___clear_cache((char*)hookAddress, (char*)(hookAddress + kHookLength));
+    }
+
+    // Do not release the bridge while a callback is still executing.
+    for (volatile uint32_t spin = 0; spin < 10000000 &&
+         __atomic_load_n(&callbacksInFlight, __ATOMIC_ACQUIRE) != 0; ++spin) {}
+    if (bridgeMapping && __atomic_load_n(&callbacksInFlight, __ATOMIC_ACQUIRE) == 0) {
+        sceKernelMunmap(bridgeMapping, kBridgePageSize);
+        bridgeMapping = nullptr;
+    }
     hookInstalled = false;
-}
 }
 
 extern "C" int32_t attr_public plugin_load(int32_t argc, const char* argv[]) {
