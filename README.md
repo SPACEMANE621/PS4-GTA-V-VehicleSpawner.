@@ -21,7 +21,7 @@ If either signature check fails, installation is refused rather than patching an
 - X: spawn selected vehicle.
 - Circle: close.
 
-The catalogue now contains 92 model entries, including wacky and special vehicles intended for the user's PS4 1.27 / GTA Online 1.43-era target: Space Docker, BF Raptor, Rat Rod, Ramp Buggy, Phantom Wedge, Rocket Voltic, Ruiner 2000, Blazer Aqua, Technical Aqua, Wastelander, Armored Boxville, Deluxo, Stromberg, Thruster, and other Doomsday-era vehicles. Model availability is checked at spawn time with the game's vehicle-model natives; entries unavailable in this exact executable are rejected with a notification. A model being present in the menu does not by itself prove it is present in the target game data.
+The catalogue now contains 93 model entries, including wacky and special vehicles intended for the user's PS4 1.27 / GTA Online 1.43-era target: Space Docker, BF Raptor, Rat Rod, Ramp Buggy, Phantom Wedge, Rocket Voltic, Ruiner 2000, Blazer Aqua, Technical Aqua, Wastelander, Armored Boxville, Deluxo, Stromberg, Thruster, and other Doomsday-era vehicles. Model availability is checked at spawn time with the game's vehicle-model natives; entries unavailable in this exact executable are rejected with a notification. A model being present in the menu does not by itself prove it is present in the target game data.
 
 ## Installation
 
