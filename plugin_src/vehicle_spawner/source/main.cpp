@@ -23,7 +23,20 @@ VehicleEntry vehicles[] = {
     {"blazer"}, {"bati"}, {"akuma"}, {"sanchez"}, {"thrust"}, {"police"},
     {"police2"}, {"fbi"}, {"fbi2"}, {"ambulance"}, {"firetruk"}, {"burrito"},
     {"rumpo"}, {"buzzard"}, {"frogger"}, {"maverick"}, {"dodo"}, {"dinghy"},
-    {"submersible"}, {"virgo"}, {"feltzer3"}, {"windsor"}, {"luxor2"}, {"swift2"}
+    {"submersible"}, {"virgo"}, {"feltzer3"}, {"windsor"}, {"luxor2"}, {"swift2"},
+
+    // Wacky / special vehicles available by the PS4 1.43-era online content.
+    {"dune2"}, {"raptor"}, {"tornado5"},
+    {"dune4"}, {"dune5"}, {"phantom2"}, {"voltic2"}, {"ruiner2"},
+    {"blazer5"}, {"technical2"}, {"wastelander"}, {"boxville5"},
+
+    // Doomsday Heist special vehicles and unusual additions.
+    {"deluxo"}, {"stromberg"}, {"thruster"}, {"rcv"}, {"chernobog"},
+    {"barrage"}, {"khanjali"}, {"akula"}, {"volatol"}, {"avenger"},
+    {"comet4"}, {"pariah"}, {"raiden"}, {"sc1"}, {"riata"}, {"yosemite"},
+    {"comet5"}, {"190z"}, {"hustler"}, {"kamacho"}, {"neon"},
+    {"revolter"}, {"gt500"}, {"viseris"}, {"savestra"}, {"autarch"},
+    {"hermes"}, {"streiter"}
 };
 const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
 const uint64_t kGameCheckAddress = 0xD8F304ULL;
