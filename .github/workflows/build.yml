@@ -1,4 +1,4 @@
-name: Build GTA V GoldHEN vehicle spawner PRX
+name: Build GTA V GoldHEN vehicle spawner SPRX
 on:
   push:
     branches: [main]
@@ -62,13 +62,13 @@ jobs:
       - name: Package plugin and install configuration
         run: |
           mkdir -p dist
-          cp bin/plugins/prx_final/vehicle_spawner.prx dist/gta_vehicle_spawner.prx
+          cp bin/plugins/prx_final/vehicle_spawner.prx dist/gta_vehicle_spawner.sprx
           cp plugins.ini dist/plugins.ini
           cat > dist/INSTALL.txt <<'EOF'
-          GTA V Vehicle Spawner - GoldHEN PRX
+          GTA V Vehicle Spawner - GoldHEN SPRX
           Target: PS4 GTA V CUSA00411, game update 1.27
           
-          Copy gta_vehicle_spawner.prx to:
+          Copy gta_vehicle_spawner.sprx to:
             /data/GoldHEN/plugins/gta_vehicle_spawner.prx
           
           Add this section to /data/GoldHEN/plugins.ini:
@@ -80,10 +80,10 @@ jobs:
           In Story Mode, hold R3 and press D-pad Right to open/close the menu.
           D-pad Up/Down selects; X spawns; Circle closes.
           EOF
-      - name: Upload GoldHEN PRX
+      - name: Upload GoldHEN SPRX
         uses: actions/upload-artifact@v4
         with:
-          name: GTA-V-VehicleSpawner-PRX-CUSA00411-1.27
+          name: GTA-V-VehicleSpawner-SPRX-CUSA00411-1.27
           path: dist/*
           if-no-files-found: error
           retention-days: 30
