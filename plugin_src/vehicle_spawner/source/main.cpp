@@ -215,6 +215,7 @@ void removeScriptHook() {
     }
     hookInstalled = false;
 }
+}
 
 extern "C" int32_t attr_public plugin_load(int32_t argc, const char* argv[]) {
     (void)argc; (void)argv;
