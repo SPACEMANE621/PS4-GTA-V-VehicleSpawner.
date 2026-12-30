@@ -1,7 +1,7 @@
 name: Build GTA V GoldHEN vehicle spawner SPRX
 on:
   push:
-    branches: [main]
+    branches: [main, phase1-loader-test]
   workflow_dispatch:
 permissions:
   contents: read
