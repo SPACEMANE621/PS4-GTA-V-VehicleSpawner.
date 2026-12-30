@@ -106,7 +106,7 @@ void updatePendingSpawn() {
 
 BOOL vehicleSpawnerScriptHook() {
     const int frame = GAMEPLAY::GET_FRAME_COUNT();
-    if (frame == lastFrame) return TRUE;
+    if (frame == lastFrame) return true;
     lastFrame = frame;
 
     updatePendingSpawn();
@@ -128,7 +128,7 @@ BOOL vehicleSpawnerScriptHook() {
             menuOpen = false;
         if (menuOpen) drawMenu();
     }
-    return TRUE;
+    return true;
 }
 
 bool installScriptHook() {
@@ -192,12 +192,12 @@ extern "C" int32_t attr_public plugin_unload(int32_t argc, const char* argv[]) {
     return 0;
 }
 
-extern "C" s32 attr_module_hidden module_start(s64 argc, const void *args) {
+extern "C" int32_t attr_module_hidden module_start(int64_t argc, const void *args) {
     (void)argc; (void)args;
     return 0;
 }
 
-extern "C" s32 attr_module_hidden module_stop(s64 argc, const void *args) {
+extern "C" int32_t attr_module_hidden module_stop(int64_t argc, const void *args) {
     (void)argc; (void)args;
     return 0;
 }
