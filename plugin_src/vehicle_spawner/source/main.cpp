@@ -49,6 +49,7 @@ volatile bool callbackEnabled = false;
 bool menuOpen = false;
 int selected = 0;
 Hash pendingModel = 0;
+const char *pendingVehicleName = nullptr;
 int lastFrame = -1;
 
 void drawText(const char *value, float x, float y, float scale, int r, int g, int b, int a) {
@@ -91,12 +92,14 @@ void spawnSelected() {
         return;
     }
     pendingModel = model;
+    pendingVehicleName = vehicles[selected].name;
     STREAMING::REQUEST_MODEL(model);
 }
 
 void updatePendingSpawn() {
     if (!pendingModel || !STREAMING::HAS_MODEL_LOADED(pendingModel)) return;
     Ped ped = PLAYER::PLAYER_PED_ID();
+    if (!ped || !PLAYER::IS_PLAYER_PLAYING(PLAYER::PLAYER_ID())) return;
     Vector3 pos = ENTITY::GET_ENTITY_COORDS(ped, true);
     Vector3 forward = ENTITY::GET_ENTITY_FORWARD_VECTOR(ped);
     float x = pos.x + forward.x * 5.0f;
@@ -107,12 +110,13 @@ void updatePendingSpawn() {
     if (vehicle) {
         ENTITY::SET_ENTITY_AS_MISSION_ENTITY(vehicle, true, true);
         VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(vehicle);
-        Notify(TEX_ICON_SYSTEM, "Spawned: %s", vehicles[selected].name);
+        Notify(TEX_ICON_SYSTEM, "Spawned: %s", pendingVehicleName ? pendingVehicleName : "vehicle");
     } else {
         NotifyStatic(TEX_ICON_SYSTEM, "Vehicle spawn failed.");
     }
     STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED(pendingModel);
     pendingModel = 0;
+    pendingVehicleName = nullptr;
 }
 
 BOOL vehicleSpawnerScriptHook() {
@@ -191,9 +195,19 @@ bool installScriptHook() {
     const uint64_t callbackAddress = (uint64_t)(uintptr_t)&vehicleSpawnerScriptHook;
     memcpy(&bridge[6], &callbackAddress, sizeof(callbackAddress));
 
-    // Publish the completed bridge before allowing its callback to run.
+    // Write only while the containing region is writable, then immediately
+    // restore its original permissions; the game must not keep EBOOT RWX.
     memcpy((void*)bridgeAddress, bridge, sizeof(bridge));
     __builtin___clear_cache((char*)bridgeAddress, (char*)(bridgeAddress + kBridgeLength));
+    if (sceKernelMprotect(bridgeRegionStart, bridgeRegionSize,
+                          bridgeOriginalProtection) < 0) {
+        memcpy((void*)bridgeAddress, originalBridge, kBridgeLength);
+        __builtin___clear_cache((char*)bridgeAddress,
+                                (char*)(bridgeAddress + kBridgeLength));
+        sceKernelMprotect(bridgeRegionStart, bridgeRegionSize,
+                          bridgeOriginalProtection);
+        return false;
+    }
     callbackEnabled = true;
     hookInstalled = true;
     return true;
