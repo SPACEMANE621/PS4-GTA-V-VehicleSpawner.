@@ -28,10 +28,10 @@ VehicleEntry vehicles[] = {
     {"issi3"}, {"dominator3"}, {"tyrant"}, {"michelli"}, {"cheburek"}
 };
 const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
-const uint64_t kGameCheckOffset = 0xD8F304ULL;
+const uint64_t kGameCheckAddress = 0xD8F304ULL;
 const uint64_t kGameCheck127 = 0xD089000000A78388ULL;
-const uint64_t kScriptHookOffset = 0xFBDD59ULL;
-const uint64_t kBridgeOffset = 0x31B61A4ULL;
+const uint64_t kScriptHookAddress = 0xFBDD59ULL;
+const uint64_t kBridgeAddress = 0x31B61A4ULL;
 const size_t kHookLength = 10;
 const size_t kBridgeLength = 14;
 const uint8_t kExpectedHook[kHookLength] = {
@@ -158,12 +158,12 @@ bool installScriptHook() {
     if (!gameBase) return false;
 
     uint64_t signature = 0;
-    const uint64_t checkAddress = gameBase + kGameCheckOffset - 0x400000ULL;
+    const uint64_t checkAddress = kGameCheckAddress;
     memcpy(&signature, (const void*)checkAddress, sizeof(signature));
     if (signature != kGameCheck127) return false;
 
-    const uint64_t hookAddress = gameBase + kScriptHookOffset - 0x400000ULL;
-    bridgeAddress = gameBase + kBridgeOffset - 0x400000ULL;
+    const uint64_t hookAddress = kScriptHookAddress;
+    bridgeAddress = kBridgeAddress;
     if (bridgeAddress == 0 || bridgeAddress > (uint64_t)INT32_MAX) return false;
 
     // This is the exact Native Caller call site for GTA V 1.27. It already
