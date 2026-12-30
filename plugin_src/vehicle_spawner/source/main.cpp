@@ -3,12 +3,13 @@
 #include <orbis/libkernel.h>
 #include <stdint.h>
 #include <string.h>
+#include <limits.h>
 
 extern "C" {
 attr_public const char *g_pluginName = "gta_vehicle_spawner";
 attr_public const char *g_pluginDesc = "GTA V Story Mode vehicle spawner for CUSA00411 1.27";
 attr_public const char *g_pluginAuth = "SPACEMANE621";
-attr_public uint32_t g_pluginVersion = 0x00000100;
+attr_public uint32_t g_pluginVersion = 0x00000101;
 }
 
 namespace {
@@ -27,11 +28,17 @@ VehicleEntry vehicles[] = {
     {"issi3"}, {"dominator3"}, {"tyrant"}, {"michelli"}, {"cheburek"}
 };
 const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
-volatile bool pluginRunning = true;
-volatile bool gameReady = false;
+const uint64_t kGameCheckOffset = 0xD8F304ULL;
+const uint64_t kGameCheck127 = 0xD089000000A78388ULL;
+const uint64_t kScriptHookOffset = 0xFBDD59ULL;
+const size_t kHookLength = 10;
+uint8_t originalHook[kHookLength] = {};
+bool hookInstalled = false;
 bool menuOpen = false;
 int selected = 0;
 Hash pendingModel = 0;
+int lastFrame = -1;
+uint64_t hookAddress = 0;
 
 void drawText(const char *value, float x, float y, float scale, int r, int g, int b, int a) {
     UI::SET_TEXT_FONT(0);
@@ -97,76 +104,100 @@ void updatePendingSpawn() {
     pendingModel = 0;
 }
 
-void* vehicleSpawnerThread(void*) {
-    while (pluginRunning && !gameReady) {
-        struct proc_info current;
-        memset(&current, 0, sizeof(current));
-        if (sys_sdk_proc_info(&current) == 0 && strcmp(current.titleid, "CUSA00411") == 0 && current.base_address) {
-            gameBase = current.base_address;
-            gameReady = true;
-            NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: GTA V detected.");
-            break;
-        }
-        sceKernelUsleep(500000);
+BOOL vehicleSpawnerScriptHook() {
+    const int frame = GAMEPLAY::GET_FRAME_COUNT();
+    if (frame == lastFrame) return TRUE;
+    lastFrame = frame;
+
+    updatePendingSpawn();
+    const bool r3Held =
+        CONTROLS::IS_CONTROL_PRESSED(0, 26) ||
+        CONTROLS::IS_CONTROL_PRESSED(0, 79);
+    const bool dpadRightPressed =
+        CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_RIGHT);
+    if (r3Held && dpadRightPressed) menuOpen = !menuOpen;
+
+    if (menuOpen) {
+        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_UP))
+            selected = (selected - 1 + vehicleCount) % vehicleCount;
+        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_DOWN))
+            selected = (selected + 1) % vehicleCount;
+        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_X))
+            spawnSelected();
+        if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_CANCEL))
+            menuOpen = false;
+        if (menuOpen) drawMenu();
     }
-    if (!gameReady) return NULL;
-    sceKernelUsleep(10000000);
-    while (pluginRunning) {
-        updatePendingSpawn();
-        const bool r3Held =
-            CONTROLS::IS_CONTROL_PRESSED(0, 26) ||  // INPUT_LOOK_BEHIND (R3 on foot)
-            CONTROLS::IS_CONTROL_PRESSED(0, 79);    // INPUT_VEH_LOOK_BEHIND (R3 in vehicle)
-        const bool dpadRightPressed =
-            CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_RIGHT);
-        if (r3Held && dpadRightPressed) {
-            menuOpen = !menuOpen;
-        }
-        if (menuOpen) {
-            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_UP))
-                selected = (selected - 1 + vehicleCount) % vehicleCount;
-            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_DOWN))
-                selected = (selected + 1) % vehicleCount;
-            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_X))
-                spawnSelected();
-            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_CANCEL))
-                menuOpen = false;
-            if (menuOpen) drawMenu();
-        }
-        sceKernelUsleep(16000);
-    }
-    scePthreadExit(NULL);
-    return NULL;
+    return TRUE;
+}
+
+bool installScriptHook() {
+    if (!gameBase) return false;
+    const uint64_t checkAddress = gameBase + kGameCheckOffset - 0x400000ULL;
+    const uint64_t signature = *(volatile const uint64_t*)checkAddress;
+    if (signature != kGameCheck127) return false;
+
+    hookAddress = gameBase + kScriptHookOffset - 0x400000ULL;
+    const int64_t displacement =
+        (int64_t)(uintptr_t)&vehicleSpawnerScriptHook - (int64_t)(hookAddress + 5);
+    if (displacement < INT32_MIN || displacement > INT32_MAX) return false;
+
+    memcpy(originalHook, (const void*)hookAddress, kHookLength);
+    uint8_t patch[kHookLength] = {0xE8, 0, 0, 0, 0, 0x90, 0x90, 0x90, 0x90, 0x90};
+    const int32_t relative = (int32_t)displacement;
+    memcpy(&patch[1], &relative, sizeof(relative));
+
+    if (sceKernelMprotect((void*)hookAddress, kHookLength, 7) < 0) return false;
+    memcpy((void*)hookAddress, patch, sizeof(patch));
+    __builtin___clear_cache((char*)hookAddress, (char*)(hookAddress + kHookLength));
+    hookInstalled = true;
+    return true;
+}
+
+void removeScriptHook() {
+    if (!hookInstalled) return;
+    sceKernelMprotect((void*)hookAddress, kHookLength, 7);
+    memcpy((void*)hookAddress, originalHook, kHookLength);
+    __builtin___clear_cache((char*)hookAddress, (char*)(hookAddress + kHookLength));
+    hookInstalled = false;
 }
 }
 
 extern "C" int32_t attr_public plugin_load(int32_t argc, const char* argv[]) {
     (void)argc; (void)argv;
-    NotifyStatic(TEX_ICON_SYSTEM, "GTA V Vehicle Spawner: plugin_load reached.");
-    OrbisPthread thread;
-    pluginRunning = true;
-    gameReady = false;
-    int result = scePthreadCreate(&thread, NULL, (void*)vehicleSpawnerThread, NULL, "gta_vehicle_spawner");
-    if (result != 0) {
-        Notify(TEX_ICON_SYSTEM, "Vehicle Spawner thread failed: %d", result);
-        return result;
+    struct proc_info info;
+    memset(&info, 0, sizeof(info));
+    if (sys_sdk_proc_info(&info) != 0 || strcmp(info.titleid, "CUSA00411") != 0 || !info.base_address) {
+        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: GTA V CUSA00411 not detected.");
+        return -1;
     }
+    gameBase = info.base_address;
+    if (!installScriptHook()) {
+        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: GTA V 1.27 hook setup failed.");
+        return -2;
+    }
+    menuOpen = false;
+    selected = 0;
+    pendingModel = 0;
+    lastFrame = -1;
+    NotifyStatic(TEX_ICON_SYSTEM, "GTA V Vehicle Spawner hook installed.");
     return 0;
 }
 
 extern "C" int32_t attr_public plugin_unload(int32_t argc, const char* argv[]) {
     (void)argc; (void)argv;
-    pluginRunning = false;
-    gameReady = false;
+    removeScriptHook();
     menuOpen = false;
+    pendingModel = 0;
     return 0;
 }
 
-extern "C" int32_t attr_module_hidden module_start(int64_t argc, const void *args) {
+extern "C" s32 attr_module_hidden module_start(s64 argc, const void *args) {
     (void)argc; (void)args;
     return 0;
 }
 
-extern "C" int32_t attr_module_hidden module_stop(int64_t argc, const void *args) {
+extern "C" s32 attr_module_hidden module_stop(s64 argc, const void *args) {
     (void)argc; (void)args;
     return 0;
 }
