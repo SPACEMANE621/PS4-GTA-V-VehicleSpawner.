@@ -69,14 +69,14 @@ jobs:
           Target: PS4 GTA V CUSA00411, game update 1.27
           
           Copy gta_vehicle_spawner.sprx to:
-            /data/GoldHEN/plugins/gta_vehicle_spawner.prx
+            /data/GoldHEN/plugins/gta_vehicle_spawner.sprx
           
           Add this section to /data/GoldHEN/plugins.ini:
             [CUSA00411]
-            /data/GoldHEN/plugins/gta_vehicle_spawner.prx
+            /data/GoldHEN/plugins/gta_vehicle_spawner.sprx
           
           Enable plugin loading in GoldHEN and reboot/reload the game.
-          On successful plugin load, a PS4 notification confirms the plugin started.
+          The plugin validates the GTA V 1.27 executable signature and installs its script-thread hook.
           In Story Mode, hold R3 and press D-pad Right to open/close the menu.
           D-pad Up/Down selects; X spawns; Circle closes.
           EOF
