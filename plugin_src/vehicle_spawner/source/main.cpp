@@ -28,6 +28,7 @@ VehicleEntry vehicles[] = {
 };
 const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
 volatile bool pluginRunning = true;
+volatile bool gameReady = false;
 bool menuOpen = false;
 int selected = 0;
 Hash pendingModel = 0;
@@ -97,14 +98,26 @@ void updatePendingSpawn() {
 }
 
 void* vehicleSpawnerThread(void*) {
+    while (pluginRunning && !gameReady) {
+        struct proc_info current;
+        memset(&current, 0, sizeof(current));
+        if (sys_sdk_proc_info(&current) == 0 && strcmp(current.titleid, "CUSA00411") == 0 && current.base_address) {
+            gameBase = current.base_address;
+            gameReady = true;
+            NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: GTA V detected.");
+            break;
+        }
+        sceKernelUsleep(500000);
+    }
+    if (!gameReady) return NULL;
+    sceKernelUsleep(10000000);
     while (pluginRunning) {
         updatePendingSpawn();
         const bool r3Held =
             CONTROLS::IS_CONTROL_PRESSED(0, 26) ||  // INPUT_LOOK_BEHIND (R3 on foot)
             CONTROLS::IS_CONTROL_PRESSED(0, 79);    // INPUT_VEH_LOOK_BEHIND (R3 in vehicle)
         const bool dpadRightPressed =
-            CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_RIGHT) ||
-            CONTROLS::IS_CONTROL_JUST_PRESSED(0, 74); // D-pad right in vehicle
+            CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_RIGHT);
         if (r3Held && dpadRightPressed) {
             menuOpen = !menuOpen;
         }
@@ -128,31 +141,22 @@ void* vehicleSpawnerThread(void*) {
 
 extern "C" int32_t attr_public plugin_load(int32_t argc, const char* argv[]) {
     (void)argc; (void)argv;
-    struct proc_info info;
-    memset(&info, 0, sizeof(info));
-    if (sys_sdk_proc_info(&info) != 0 || strcmp(info.titleid, "CUSA00411") != 0) {
-        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: wrong title or process info unavailable.");
-        return 0;
-    }
-    gameBase = info.base_address;
-    if (!gameBase) {
-        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: GTA process base not found.");
-        return 0;
-    }
+    NotifyStatic(TEX_ICON_SYSTEM, "GTA V Vehicle Spawner: plugin_load reached.");
     OrbisPthread thread;
     pluginRunning = true;
+    gameReady = false;
     int result = scePthreadCreate(&thread, NULL, (void*)vehicleSpawnerThread, NULL, "gta_vehicle_spawner");
     if (result != 0) {
         Notify(TEX_ICON_SYSTEM, "Vehicle Spawner thread failed: %d", result);
         return result;
     }
-    NotifyStatic(TEX_ICON_SYSTEM, "GTA V Vehicle Spawner plugin loaded.");
     return 0;
 }
 
 extern "C" int32_t attr_public plugin_unload(int32_t argc, const char* argv[]) {
     (void)argc; (void)argv;
     pluginRunning = false;
+    gameReady = false;
     menuOpen = false;
     return 0;
 }
