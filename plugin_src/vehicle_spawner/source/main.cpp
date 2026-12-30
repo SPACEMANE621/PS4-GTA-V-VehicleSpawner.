@@ -219,22 +219,31 @@ void removeScriptHook() {
 
 extern "C" int32_t attr_public plugin_load(int32_t argc, const char* argv[]) {
     (void)argc; (void)argv;
+
+    // Always report entry into the GoldHEN plugin lifecycle. This separates
+    // loader/export problems from GTA process detection and hook failures.
+    NotifyStatic(TEX_ICON_SYSTEM, "GTA V Vehicle Spawner: plugin loaded.");
+
     struct proc_info info;
     memset(&info, 0, sizeof(info));
-    if (sys_sdk_proc_info(&info) != 0 || strcmp(info.titleid, "CUSA00411") != 0 || !info.base_address) {
-        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: GTA V CUSA00411 not detected.");
-        return -1;
+    if (sys_sdk_proc_info(&info) != 0 || !info.base_address) {
+        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: no active game process.");
+        return 0; // Keep the plugin resident; do not make GoldHEN unload it.
     }
+
+    // Do not reject on titleid alone: some GoldHEN builds expose title metadata
+    // differently. The exact GTA 1.27 memory signature below remains mandatory.
     gameBase = info.base_address;
     if (!installScriptHook()) {
-        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: GTA V 1.27 hook setup failed.");
-        return -2;
+        NotifyStatic(TEX_ICON_SYSTEM, "Vehicle Spawner: GTA 1.27 hook check failed.");
+        return 0; // Keep resident so Plugin Manager can show it as loaded.
     }
+
     menuOpen = false;
     selected = 0;
     pendingModel = 0;
     lastFrame = -1;
-    NotifyStatic(TEX_ICON_SYSTEM, "GTA V Vehicle Spawner hook installed.");
+    NotifyStatic(TEX_ICON_SYSTEM, "GTA V Vehicle Spawner: hook installed.");
     return 0;
 }
 
