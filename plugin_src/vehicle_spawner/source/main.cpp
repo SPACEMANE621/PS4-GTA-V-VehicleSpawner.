@@ -142,7 +142,7 @@ BOOL vehicleSpawnerScriptHook() {
                 selected = (selected - 1 + vehicleCount) % vehicleCount;
             if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_DOWN))
                 selected = (selected + 1) % vehicleCount;
-            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_X))
+            if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_ACCEPT))
                 spawnSelected();
             if (CONTROLS::IS_CONTROL_JUST_PRESSED(0, INPUT_FRONTEND_CANCEL))
                 menuOpen = false;
