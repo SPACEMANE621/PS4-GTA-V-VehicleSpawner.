@@ -76,9 +76,8 @@ jobs:
             /data/GoldHEN/plugins/gta_vehicle_spawner.sprx
           
           Enable plugin loading in GoldHEN and reboot/reload the game.
-          The plugin validates the GTA V 1.27 executable signature and installs its script-thread hook.
-          In Story Mode, hold R3 and press D-pad Right to open/close the menu.
-          D-pad Up/Down selects; X spawns; Circle closes.
+          Phase 1 only: this build verifies GoldHEN plugin loading and notification delivery.
+          It does not install a GTA hook or provide a vehicle menu yet.
           EOF
       - name: Upload GoldHEN SPRX
         uses: actions/upload-artifact@v4
