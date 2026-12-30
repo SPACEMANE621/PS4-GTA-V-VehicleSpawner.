@@ -15,17 +15,15 @@ attr_public uint32_t g_pluginVersion = 0x00000101;
 namespace {
 struct VehicleEntry { const char *name; };
 VehicleEntry vehicles[] = {
-    {"adder"}, {"zentorno"}, {"t20"}, {"osiris"}, {"turismor"}, {"entityxf"},
+    {"adder"}, {"zentorno"}, {"osiris"}, {"turismor"}, {"entityxf"},
     {"cheetah"}, {"infernus"}, {"vacca"}, {"voltic"}, {"bullet"}, {"rapidgt"},
     {"kuruma"}, {"kuruma2"}, {"elegy"}, {"jester"}, {"massacro"}, {"feltzer2"},
     {"comet2"}, {"coquette"}, {"banshee"}, {"buffalo"}, {"dominator"}, {"gauntlet"},
-    {"sultan"}, {"schafter2"}, {"cognoscenti"}, {"stretch"}, {"mesa"}, {"sandking"},
-    {"bifta"}, {"blazer"}, {"bati"}, {"akuma"}, {"sanchez"}, {"thrust"}, {"police"},
+    {"sultan"}, {"schafter2"}, {"stretch"}, {"mesa"}, {"sandking"}, {"bifta"},
+    {"blazer"}, {"bati"}, {"akuma"}, {"sanchez"}, {"thrust"}, {"police"},
     {"police2"}, {"fbi"}, {"fbi2"}, {"ambulance"}, {"firetruk"}, {"burrito"},
     {"rumpo"}, {"buzzard"}, {"frogger"}, {"maverick"}, {"dodo"}, {"dinghy"},
-    {"submersible"}, {"deluxo"}, {"entity2"}, {"fagaloa"}, {"gb200"}, {"hotring"},
-    {"taipan"}, {"ellie"}, {"tezeract"}, {"caracara"}, {"flashgt"}, {"seasparrow"},
-    {"issi3"}, {"dominator3"}, {"tyrant"}, {"michelli"}, {"cheburek"}
+    {"submersible"}, {"virgo"}, {"feltzer3"}, {"windsor"}, {"luxor2"}, {"swift2"}
 };
 const int vehicleCount = sizeof(vehicles) / sizeof(vehicles[0]);
 const uint64_t kGameCheckAddress = 0xD8F304ULL;
